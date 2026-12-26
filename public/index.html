@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#080a09" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.open-meteo.com https://air-quality-api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'"
+    />
+    <meta
+      name="description"
+      content="逐光 HELIOLOG 是一个为拍摄而生的光线仪表：读取镜头朝向与俯仰，计算太阳的相对方位和五档顺逆光，读取所在地气溶胶光学厚度（AOD）、云量与能见度，并列出今日黄金时刻与蓝调时刻。"
+    />
+    <title>逐光 HELIOLOG · 拍摄光线仪表</title>
+    <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到光线仪表</a>
+    <div class="grain" aria-hidden="true"></div>
+
+    <svg class="svg-sprite" aria-hidden="true">
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6-5.4 6-11a6 6 0 1 0-12 0c0 5.6 6 11 6 11Z" /><circle cx="12" cy="10" r="2.2" /></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></symbol>
+      <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" /></symbol>
+      <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="1.5" /></symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5" /><path d="M18.4 10A7 7 0 0 0 6.2 6.2L4 8m16 8-2.2 1.8A7 7 0 0 1 5.6 14" /></symbol>
+      <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.8A3.2 3.2 0 0 0 7 18Z" /></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" /><circle cx="12" cy="12" r="2.5" /></symbol>
+      <symbol id="i-droplet" viewBox="0 0 24 24"><path d="M12 3s6 6.4 6 10.5a6 6 0 0 1-12 0C6 9.4 12 3 12 3Z" /><path d="M9.2 14.2a3 3 0 0 0 2.8 2.5" /></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.4 2.8 8.1 7 10 4.2-1.9 7-5.6 7-10V6l-7-3Z" /><path d="m9 12 2 2 4-4" /></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3c.7 5.2 3.8 8.3 9 9-5.2.7-8.3 3.8-9 9-.7-5.2-3.8-8.3-9-9 5.2-.7 8.3-3.8 9-9Z" /></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 10.5V17M12 7h.01" /></symbol>
+    </svg>
+
+    <header class="site-header">
+      <div class="topbar page-width">
+        <a class="brand" href="./" aria-label="HELIOLOG 逐光 首页">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40">
+              <circle cx="20" cy="20" r="6.8" fill="currentColor" />
+              <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                <path d="M20 2v5.5M20 32.5V38M2 20h5.5M32.5 20H38" />
+                <path d="M7.3 7.3 11.2 11.2M28.8 28.8l3.9 3.9M32.7 7.3l-3.9 3.9M11.2 28.8l-3.9 3.9" opacity=".55" />
+              </g>
+              <circle cx="20" cy="20" r="14.5" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1 4.3" opacity=".45" />
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <span class="brand-name">HELIOLOG<span class="brand-dot">.</span></span>
+            <span class="brand-sub">逐光 · 拍摄光线仪表</span>
+          </span>
+        </a>
+        <span class="topbar-rule" aria-hidden="true"></span>
+        <p class="topbar-tagline">FOR THE LOVE OF LIGHT <span>/</span> 为每一次快门，先读懂光</p>
+        <div class="top-actions">
+          <div class="clock" title="拍摄地当地时间">
+            <span id="clockDate">--.-- ---</span>
+            <strong id="clockTime">--:--:--</strong>
+          </div>
+          <button class="pill location-pill" id="locationBtn" type="button" aria-haspopup="dialog" aria-controls="locationDialog" aria-label="切换拍摄位置">
+            <svg class="icon icon-pin"><use href="#i-pin" /></svg>
+            <span class="location-label" id="locationLabel">上海</span>
+            <span class="pill-note" id="locationNote">示例</span>
+            <svg class="icon icon-chevron"><use href="#i-chevron-down" /></svg>
+          </button>
+          <button class="icon-button" id="settingsBtn" type="button" aria-label="打开校准与设置" aria-haspopup="dialog" aria-controls="settingsDialog" title="校准与设置">
+            <svg class="icon"><use href="#i-settings" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="page-shell">
+      <section class="dashboard-hero" aria-label="实时拍摄光线仪表">
+        <article class="panel orientation-card" id="orientationCard">
+          <header class="panel-head">
+            <p class="eyebrow"><span class="eyebrow-dot"></span>LIVE ORIENTATION</p>
+            <span class="sensor-state" id="sensorState" data-state="idle" aria-live="polite">
+              <i class="status-dot" aria-hidden="true"></i>
+              <span id="sensorStateText">传感器待启动</span>
+            </span>
+          </header>
+
+          <div class="heading-block">
+            <div class="field-label"><span>镜头朝向</span><small>CAMERA HEADING</small></div>
+            <div class="heading-readout">
+              <span class="heading-number" id="headingValue">000</span><span class="heading-degree" id="headingDegree">°</span>
+              <span class="heading-side"><strong id="headingCardinal">等待信号</strong><small id="headingCardinalEn">NO SIGNAL</small></span>
+            </div>
+            <p class="heading-caption" id="headingCaption">开启方向传感器，读取镜头指向</p>
+          </div>
+
+          <div class="pitch-module">
+            <div class="pitch-head">
+              <div class="field-label"><span>镜头俯仰</span><small>PITCH · OPTICAL AXIS</small></div>
+              <span class="calibration-flag" id="calibrationFlag" hidden>俯仰已归零</span>
+            </div>
+            <div class="pitch-main">
+              <div class="pitch-value">
+                <span id="pitchValue">--</span><sup id="pitchDegree">°</sup><span class="pitch-direction" id="pitchDirection"></span>
+              </div>
+              <div class="pitch-actions">
+                <button class="btn btn-calibrate" id="calibrateBtn" type="button" disabled>
+                  <svg class="icon"><use href="#i-target" /></svg>校准
+                </button>
+                <button class="btn-text" id="resetPitchBtn" type="button" hidden>恢复水平</button>
+              </div>
+            </div>
+            <div class="pitch-gauge" aria-hidden="true">
+              <div class="pitch-ticks">
+                <span></span><span></span><span></span><span></span><span class="is-zero"></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="pitch-marker" id="pitchMarker"></div>
+            </div>
+            <div class="pitch-scale" aria-hidden="true"><span>俯 · −90°</span><span>平 · 0°</span><span>仰 · +90°</span></div>
+          </div>
+
+          <div class="sensor-footer">
+            <div class="sensor-actions">
+              <button class="btn btn-primary" id="sensorBtn" type="button">
+                <svg class="icon"><use href="#i-locate" /></svg><span id="sensorBtnText">开启方向传感器</span>
+              </button>
+              <button class="btn btn-ghost" id="demoBtn" type="button">模拟演示</button>
+            </div>
+            <p class="sensor-hint" id="sensorHint">仅在点击后读取方向；姿态不会离开此设备。</p>
+          </div>
+        </article>
+
+        <article class="panel compass-card">
+          <header class="panel-head">
+            <p class="eyebrow"><span class="eyebrow-dot"></span>SOLAR COMPASS</p>
+            <span class="panel-index">02 / SUN × LENS</span>
+          </header>
+          <div class="dial-wrap">
+            <svg id="solarCompass" class="solar-compass" viewBox="0 0 380 380" role="img" aria-labelledby="dialTitle dialDesc">
+              <title id="dialTitle">太阳与镜头相对方位罗盘</title>
+              <desc id="dialDesc">尚未读取镜头朝向。读取后，罗盘会同时显示镜头的参考视角扇区、太阳方位与相对角度。</desc>
+              <defs>
+                <radialGradient id="dialHalo" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#d6ff66" stop-opacity=".035" />
+                  <stop offset="62%" stop-color="#d6ff66" stop-opacity=".015" />
+                  <stop offset="86%" stop-color="#d6ff66" stop-opacity=".05" />
+                  <stop offset="100%" stop-color="#d6ff66" stop-opacity="0" />
+                </radialGradient>
+                <radialGradient id="wedgeFill" gradientUnits="userSpaceOnUse" cx="190" cy="190" r="172">
+                  <stop offset="0" stop-color="#d6ff66" stop-opacity=".03" />
+                  <stop offset=".58" stop-color="#d6ff66" stop-opacity=".07" />
+                  <stop offset="1" stop-color="#d6ff66" stop-opacity=".14" />
+                </radialGradient>
+                <radialGradient id="sunGlow">
+                  <stop offset="0" stop-color="#ffce88" stop-opacity=".62" />
+                  <stop offset=".35" stop-color="#ffc477" stop-opacity=".22" />
+                  <stop offset="1" stop-color="#ffc477" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+              <g aria-hidden="true">
+                <circle class="dial-halo" cx="190" cy="190" r="185" />
+                <circle class="dial-halo-ring" cx="190" cy="190" r="181" />
+                <path id="cameraSector" class="camera-sector" d="" />
+                <circle class="dial-bezel" cx="190" cy="190" r="176" />
+                <circle class="dial-inner-ring" cx="190" cy="190" r="154" />
+                <g id="worldRing" class="dial-world"><g id="dialTicks"></g></g>
+                <circle class="dial-orbit" cx="190" cy="190" r="116" />
+                <path id="cameraArc" class="camera-arc" d="" />
+                <g id="cameraPointer" class="camera-pointer">
+                  <path d="M181 8.5 190 0.5 199 8.5Z" />
+                  <path d="M190 10v19" />
+                </g>
+                <path id="relArc" class="rel-arc" d="" />
+                <g id="sunRotor" class="sun-rotor">
+                  <circle class="sun-glow" cx="190" cy="74" r="34" fill="url(#sunGlow)" />
+                  <g class="sun-rays">
+                    <path d="M190 55v4.5M190 88.5V93M171 74h4.5M204.5 74H209M176.6 60.6l3.2 3.2M200.2 84.2l3.2 3.2M203.4 60.6l-3.2 3.2M179.8 84.2l-3.2 3.2" />
+                  </g>
+                  <circle class="sun-disc" cx="190" cy="74" r="9.5" />
+                  <circle class="sun-highlight" cx="190" cy="74" r="4" />
+                </g>
+                <g class="center-hub">
+                  <circle class="hub-ring" cx="190" cy="190" r="23" />
+                  <circle class="hub-ring-inner" cx="190" cy="190" r="17" />
+                  <path class="hub-cross" d="M190 167v11M190 202v11M167 190h11M202 190h11" />
+                  <circle class="hub-core" cx="190" cy="190" r="3.2" />
+                </g>
+              </g>
+            </svg>
+          </div>
+          <div class="dial-foot">
+            <p id="dialHint">开启后，让罗盘跟随你的镜头转动。</p>
+            <div class="dial-legend" aria-hidden="true">
+              <span><i class="legend-lens"></i>镜头</span>
+              <span><i class="legend-sun"></i>太阳</span>
+              <span><i class="legend-north">N</i>北</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel light-card" id="lightCard" data-tone="idle">
+          <header class="panel-head">
+            <p class="eyebrow"><span class="eyebrow-dot"></span>LIGHT RELATION</p>
+            <span class="panel-index">03 / FRONT ↔ BACK</span>
+          </header>
+
+          <div class="light-copy">
+            <div class="field-label"><span>相对光位</span><small>SUN × LENS</small></div>
+            <h2 class="light-verdict" id="lightGrade">等待朝向</h2>
+            <div class="light-sub">
+              <span id="lightEnglish">ENABLE COMPASS</span>
+              <span class="light-sun-side" id="sunSide">—</span>
+            </div>
+            <p class="light-description" id="lightDescription">开启方向传感器后，这里会把太阳放进镜头的坐标系，读出顺逆光与拍摄提示。</p>
+          </div>
+
+          <div class="rel-row">
+            <div class="rel-number"><span id="relValue">--</span><sup id="relDegree">°</sup></div>
+            <div class="rel-caption">太阳相对镜头<small id="relCaption">正值在右 · 负值在左</small></div>
+          </div>
+
+          <div class="grade-meter" id="gradeMeter" data-active="none" role="img" aria-label="顺逆光等级，等待方向传感器">
+            <div class="grade-track" aria-hidden="true">
+              <span class="grade-seg" data-grade="back"></span>
+              <span class="grade-seg" data-grade="side-back"></span>
+              <span class="grade-seg" data-grade="side"></span>
+              <span class="grade-seg" data-grade="side-front"></span>
+              <span class="grade-seg" data-grade="front"></span>
+            </div>
+            <div class="grade-marker" id="gradeMarker" aria-hidden="true"></div>
+            <div class="grade-labels" aria-hidden="true">
+              <span data-grade="back">逆</span>
+              <span data-grade="side-back">侧逆</span>
+              <span data-grade="side">侧</span>
+              <span data-grade="side-front">侧顺</span>
+              <span data-grade="front">顺</span>
+            </div>
+          </div>
+
+          <div class="light-facts">
+            <div class="fact">
+              <span class="fact-label">太阳方位 <small>AZIMUTH</small></span>
+              <div><strong id="sunAz">--°</strong><span class="fact-note" id="sunAzCardinal">—</span></div>
+            </div>
+            <div class="fact">
+              <span class="fact-label">太阳高度 <small>ALTITUDE</small></span>
+              <div><strong id="sunAlt">--°</strong><span class="fact-note fact-note--sun" id="sunQuality">—</span></div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="details-section" aria-labelledby="detailsTitle">
+        <header class="section-heading">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-dot"></span>FIELD READINGS <span class="eyebrow-rule"></span> 环境读数</p>
+            <h2 id="detailsTitle">不止一束光，<span>还有空气。</span></h2>
+          </div>
+          <p class="section-lede">云、能见度与气溶胶，决定光穿过天空时会被打散多少。下面的读数，帮你判断今天的画面会更利落，还是更柔软。</p>
+        </header>
+
+        <div class="details-grid">
+          <article class="panel aod-card" id="aodCard" data-level="none" aria-busy="true">
+            <header class="panel-head">
+              <p class="eyebrow"><span class="eyebrow-dot"></span>AEROSOL OPTICAL DEPTH</p>
+              <div class="panel-tools">
+                <span class="panel-index">04</span>
+                <button class="icon-button icon-button--mini" id="refreshBtn" type="button" aria-label="刷新气溶胶与天气数据" title="刷新环境数据">
+                  <svg class="icon"><use href="#i-refresh" /></svg>
+                </button>
+              </div>
+            </header>
+            <div class="aod-top">
+              <div class="aod-reading">
+                <div class="field-label"><span>气溶胶光学厚度</span><small>AOD · 550 NM · COLUMN</small></div>
+                <div class="aod-value-row">
+                  <span class="aod-value" id="aodValue">—</span>
+                  <span class="aod-grade" id="aodGrade">读取中</span>
+                </div>
+                <p class="aod-english" id="aodEnglish">AEROSOL OPTICAL DEPTH</p>
+              </div>
+              <div class="aod-spark" id="aodSpark" hidden>
+                <div class="spark-head"><span>24H AOD</span><span id="aodTrend">→ 平稳</span></div>
+                <svg id="aodSparkline" viewBox="0 0 220 58" preserveAspectRatio="none" role="img" aria-label="气溶胶光学厚度未来与过去 24 小时走势"></svg>
+              </div>
+            </div>
+            <div class="aod-meter" id="aodMeter" aria-hidden="true">
+              <div class="aod-track">
+                <span class="aod-seg" data-level="0"></span>
+                <span class="aod-seg" data-level="1"></span>
+                <span class="aod-seg" data-level="2"></span>
+                <span class="aod-seg" data-level="3"></span>
+                <span class="aod-seg" data-level="4"></span>
+              </div>
+              <div class="aod-marker" id="aodMarker"></div>
+              <div class="aod-scale" id="aodScale"></div>
+            </div>
+            <p class="aod-note" id="aodNote">正在读取拍摄地的气溶胶光学厚度…</p>
+            <div class="aod-meta">
+              <span>CAMS 全球模型 · ~40 km 格点 · 非机位实测</span>
+              <span id="aodStatus">等待数据</span>
+            </div>
+          </article>
+
+          <article class="panel air-card">
+            <header class="panel-head">
+              <p class="eyebrow"><span class="eyebrow-dot"></span>ATMOSPHERE</p>
+              <span class="panel-index">05 / SURFACE</span>
+            </header>
+            <div class="air-grid">
+              <div class="air-stat">
+                <svg class="icon air-icon"><use href="#i-cloud" /></svg>
+                <span class="air-name">云量<small>CLOUD COVER</small></span>
+                <div class="air-value"><strong id="cloudValue">—</strong><span class="unit">%</span></div>
+                <span class="air-note-line" id="cloudNote">读取中</span>
+              </div>
+              <div class="air-stat">
+                <svg class="icon air-icon"><use href="#i-eye" /></svg>
+                <span class="air-name">能见度<small>VISIBILITY</small></span>
+                <div class="air-value"><strong id="visibilityValue">—</strong><span class="unit">km</span></div>
+                <span class="air-note-line" id="visibilityNote">读取中</span>
+              </div>
+              <div class="air-stat">
+                <svg class="icon air-icon"><use href="#i-droplet" /></svg>
+                <span class="air-name">相对湿度<small>HUMIDITY</small></span>
+                <div class="air-value"><strong id="humidityValue">—</strong><span class="unit">%</span></div>
+                <span class="air-note-line" id="humidityNote">读取中</span>
+              </div>
+            </div>
+            <p class="air-footnote">云量直接影响光比；能见度与湿度只是理解空气状态的辅助线索，不能替代现场观察。</p>
+          </article>
+
+          <article class="panel windows-card" id="windowsCard">
+            <header class="panel-head">
+              <p class="eyebrow"><span class="eyebrow-dot"></span>LIGHT WINDOWS</p>
+              <span class="panel-index">06 / TODAY</span>
+            </header>
+            <div class="windows-summary">
+              <div>
+                <div class="field-label"><span>今日光时</span><small>PHOTO WINDOWS</small></div>
+                <div class="day-bounds">
+                  <span>日出 <strong id="sunriseTime">--:--</strong></span>
+                  <i></i>
+                  <span>日落 <strong id="sunsetTime">--:--</strong></span>
+                </div>
+              </div>
+              <span class="next-window" id="nextWindow">计算中…</span>
+            </div>
+            <div class="day-rail" id="dayRail" aria-hidden="true"></div>
+            <ol class="window-list" id="windowList"></ol>
+            <p class="windows-note">黄金时刻取太阳高度 −4°～+6°，蓝调时刻取 −6°～−4°。实际色彩还会被云量、气溶胶与地形改变。</p>
+          </article>
+        </div>
+      </section>
+
+      <footer class="site-footer">
+        <div class="footer-brand">
+          <span class="footer-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-spark" /></svg></span>
+          <p><strong>HELIOLOG<span>.</span></strong> 为每一次快门，先读懂光。</p>
+        </div>
+        <div class="footer-links">
+          <button class="footer-link" id="aboutBtn" type="button"><svg class="icon"><use href="#i-info" /></svg>读数说明与数据来源</button>
+          <span>姿态留在此设备 · 天气与 AOD 由 Open-Meteo / CAMS 提供</span>
+        </div>
+      </footer>
+    </main>
+
+    <dialog class="sheet location-dialog" id="locationDialog" aria-labelledby="locationTitle">
+      <div class="sheet-inner">
+        <header class="sheet-head">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-dot"></span>LOCATION</p>
+            <h2 id="locationTitle">把仪表，带到你的取景地。</h2>
+          </div>
+          <button class="icon-button sheet-close" type="button" data-close-dialog aria-label="关闭位置选择">
+            <svg class="icon"><use href="#i-close" /></svg>
+          </button>
+        </header>
+        <p class="sheet-intro">太阳位置会按所选经度与纬度计算，AOD 来自该坐标上的模型格点。坐标只会发送给 Open-Meteo 获取环境数据。</p>
+        <div class="location-actions">
+          <button class="btn btn-primary btn-wide" id="geoBtn" type="button">
+            <svg class="icon"><use href="#i-locate" /></svg><span id="geoBtnText">使用我的位置</span>
+          </button>
+          <span class="privacy-note"><svg class="icon"><use href="#i-shield" /></svg>仅在浏览器授权后读取，不保存定位轨迹。</span>
+        </div>
+        <div class="form-feedback" id="locationFeedback" role="status" aria-live="polite"></div>
+        <div class="city-section">
+          <div class="sheet-label"><span>城市速选</span><small>PRESETS</small></div>
+          <div class="city-grid" id="cityGrid"></div>
+        </div>
+        <details class="coord-details">
+          <summary>输入自定义坐标 <span>MANUAL COORDINATES</span></summary>
+          <form class="coord-form" id="coordForm" novalidate>
+            <label class="coord-field coord-field--wide"><span>地点名称 <small>可选</small></span><input id="coordName" name="coordName" type="text" maxlength="24" autocomplete="off" placeholder="例如：海边机位" /></label>
+            <label class="coord-field"><span>纬度 <small>LAT · −90…90</small></span><input id="coordLat" name="coordLat" type="number" step="any" min="-90" max="90" inputmode="decimal" placeholder="31.2304" required /></label>
+            <label class="coord-field"><span>经度 <small>LON · −180…180</small></span><input id="coordLon" name="coordLon" type="number" step="any" min="-180" max="180" inputmode="decimal" placeholder="121.4737" required /></label>
+            <div class="coord-submit"><button class="btn btn-ghost" type="submit">使用这组坐标</button></div>
+          </form>
+          <p class="coord-error" id="coordError" role="alert" aria-live="polite"></p>
+        </details>
+      </div>
+    </dialog>
+
+    <dialog class="sheet settings-dialog" id="settingsDialog" aria-labelledby="settingsTitle">
+      <div class="sheet-inner">
+        <header class="sheet-head">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-dot"></span>INSTRUMENT SETTINGS</p>
+            <h2 id="settingsTitle">校准与设置</h2>
+          </div>
+          <button class="icon-button sheet-close" type="button" data-close-dialog aria-label="关闭校准与设置">
+            <svg class="icon"><use href="#i-close" /></svg>
+          </button>
+        </header>
+        <p class="sheet-intro">所有设置只保存在此浏览器。方向与姿态在你的设备上计算，不会上传到本站。</p>
+
+        <section class="setting-block">
+          <div class="setting-head">
+            <div>
+              <h3>俯仰基准</h3>
+              <p>点击“校准归零”会把当前镜头姿态设为 0°。校准后，镜头俯仰与太阳的相对高度都以这个取景基准为准；点“恢复物理水平”即可回到传感器自身的高度。</p>
+            </div>
+            <span class="setting-state" id="settingsPitchState">传感器未开启</span>
+          </div>
+          <div class="setting-actions">
+            <button class="btn btn-calibrate" id="settingsCalibrate" type="button" disabled>
+              <svg class="icon"><use href="#i-target" /></svg>校准归零
+            </button>
+            <button class="btn-text" id="settingsResetPitch" type="button" hidden>恢复物理水平</button>
+          </div>
+        </section>
+
+        <section class="setting-block">
+          <div class="setting-head">
+            <div>
+              <h3>朝向微调</h3>
+              <p>磁罗盘可能受保护壳、金属或附近磁场影响。与已知方位对照后，可小幅修正真北读数。</p>
+            </div>
+            <output class="setting-value" id="headingTrimOutput" for="headingTrim">0°</output>
+          </div>
+          <div class="range-row">
+            <span>−30°</span>
+            <input id="headingTrim" type="range" min="-30" max="30" step="1" value="0" aria-label="真北朝向微调角度" />
+            <span>+30°</span>
+            <button class="btn-text" id="headingTrimReset" type="button">归零</button>
+          </div>
+          <p class="setting-footnote">正值把镜头读数顺时针修正。此设置不会校准手机系统罗盘。</p>
+        </section>
+
+        <section class="setting-block">
+          <div class="setting-head">
+            <div>
+              <h3>镜头水平视角</h3>
+              <p>只决定罗盘上青柠色参考扇区的宽窄，帮助直观看到镜头朝向的大致范围。它不是从你的相机型号测得的取景框。</p>
+            </div>
+            <output class="setting-value" id="fovOutput" for="fovRange">73°</output>
+          </div>
+          <div class="range-row">
+            <span>35°</span>
+            <input id="fovRange" type="range" min="35" max="110" step="1" value="73" aria-label="镜头水平参考视角" />
+            <span>110°</span>
+          </div>
+          <p class="setting-footnote">默认 73°，接近常见手机主摄在横向持机时的水平视角。超广角可调宽，长焦可调窄。</p>
+        </section>
+
+        <div class="settings-footer">
+          <button class="btn btn-ghost" id="settingsInfoBtn" type="button"><svg class="icon"><use href="#i-info" /></svg>读数说明与数据来源</button>
+          <span>逐光 HELIOLOG · 当前为纯静态网页</span>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="sheet info-dialog" id="infoDialog" aria-labelledby="infoTitle">
+      <div class="sheet-inner">
+        <header class="sheet-head">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-dot"></span>FIELD NOTES</p>
+            <h2 id="infoTitle">读数说明与数据来源</h2>
+          </div>
+          <button class="icon-button sheet-close" type="button" data-close-dialog aria-label="关闭读数说明">
+            <svg class="icon"><use href="#i-close" /></svg>
+          </button>
+        </header>
+        <p class="sheet-intro">这是一个帮助摄影者理解光线的现场仪表，不是精密的航测仪器。先把每项读数的含义和边界讲清楚。</p>
+        <div class="info-sections">
+          <section class="info-section">
+            <h3><span>01</span>顺逆光是怎么分档的？</h3>
+            <p>相对方位 = 太阳方位角 − 镜头朝向角，再把结果折回 −180°～+180°。0° 表示镜头正对太阳（逆光），±180° 表示太阳在镜头身后（顺光）；正值为太阳在镜头右侧，负值为左侧。</p>
+            <p>分档假设主体在镜头前方、与镜头大致同高，是摄影沟通用的经验刻度。主体一近、光被遮挡，或反射面不同，实际受光都会变化。请把它当作起点，而不是曝光结论。</p>
+            <div class="info-grade-list" id="infoGrades"></div>
+          </section>
+          <section class="info-section">
+            <h3><span>02</span>AOD 是什么，不是什么？</h3>
+            <p>气溶胶光学厚度（AOD）描述整层大气中气溶胶对光的消光程度，这里取 550 nm。数值越高，通常意味着直射光被散射得越多、远景更容易发灰、阴影更柔；但具体效果还取决于粒子类型、高度、湿度与云量。</p>
+            <p><strong>AOD 不是 PM2.5，也不是空气质量或健康标准。</strong>页面上的五档是帮助摄影者沟通“空气看起来有多浊”的参考标签，不是官方预报等级。</p>
+            <div class="info-aod-list" id="infoAodLevels"></div>
+            <p class="info-small">数据来自 Open-Meteo 的 Air Quality API，底层是 CAMS 全球大气成分模型格点，约 40 km 分辨率，并不是你所在机位的实测。模型时效与更新时间以 AOD 卡片底部为准。</p>
+          </section>
+          <section class="info-section">
+            <h3><span>03</span>太阳位置与今日光时</h3>
+            <p>太阳方位角与高度角由本机设备的当前时间、经纬度直接计算，算法基于 SunCalc 的天文近似。高度角是几何高度，未加当地折射与视差修正，和官方星历或专业测量可能有小差异。</p>
+            <p>日出、日落按太阳上缘抵达地平线（几何高度 −0.833°）估算。“黄金时刻”标为太阳高度 −4°～+6°，“蓝调时刻”标为 −6°～−4°。云、气溶胶、山体遮挡和纬度都会改变实际观感与持续时间。</p>
+          </section>
+          <section class="info-section">
+            <h3><span>04</span>方向传感器、校准与 iOS</h3>
+            <p>浏览器必须通过 HTTPS 或 localhost 提供页面；iOS Safari 还要求点击按钮后授权动作与方向访问。点击“开启方向传感器”后，页面才会读取姿态。若没有读数，请确认浏览器权限，或试用模拟演示。</p>
+            <p><strong>俯仰校准：</strong>默认显示镜头光轴相对物理水平面的仰俯角。点击“校准”后，当前姿态被记为 0°，界面是相对这个取景基准的俯仰；太阳相对高度也会相应平移。点击“恢复水平”回到物理基准。朝向可能受磁场影响，可在设置中做小幅真北微调。</p>
+          </section>
+          <section class="info-section">
+            <h3><span>05</span>环境读数、隐私与托管</h3>
+            <p>云量、能见度与相对湿度来自 Open-Meteo 的 Weather API；能见度是模型给出的地面水平能见度，不等同于你在高处看到的远景距离。云量高、逆光强时，镜头眩光与光比仍以现场为准。</p>
+            <p>逐光是一个纯静态网页：没有自建后端，也不收集个人数据。姿态传感器只在本机处理；位置、偏好和最近一次读数缓存在当前浏览器的 localStorage 中，其中坐标用于直接向 Open-Meteo 发起 HTTPS 请求。页面本身托管在 GitHub Pages。</p>
+          </section>
+        </div>
+        <div class="info-credit">Solar position: SunCalc-style astronomy · AOD &amp; weather: Open-Meteo / CAMS · GitHub Pages</div>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+      <i aria-hidden="true"></i><span id="toastText"></span>
+    </div>
+    <noscript>
+      <div class="noscript">逐光需要启用 JavaScript 才能读取方向传感器、计算太阳位置与展示天气模型。所有计算都在你的浏览器中完成。</div>
+    </noscript>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>

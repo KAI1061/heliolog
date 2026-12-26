@@ -1,0 +1,20 @@
+{
+  "name": "heliolog",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "逐光 HELIOLOG — 为拍摄而生的光线仪表：镜头朝向、太阳相对位置、顺逆光分档、AOD 与今日光时。",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "preview": "node server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:ui": "node tests/browser-check.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.56.1"
+  }
+}
