@@ -200,6 +200,11 @@ async function desktopScenario(browser) {
     assert.ok((await page.locator('#aodSparkline .spark-line').getAttribute('d')).length > 40);
     assert.equal(await page.locator('#windowList .window-row').count(), 4);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
+    const providerLink = page.locator('.footer-credit');
+    assert.equal(await providerLink.getAttribute('href'), 'https://open-meteo.com/');
+    assert.equal(await providerLink.getAttribute('target'), '_blank');
+    assert.match(await providerLink.getAttribute('rel'), /noopener/);
+    assert.match(await providerLink.innerText(), /Open-Meteo/);
     assert.ok(requests.some((url) => url.includes('latitude=31.2304') && url.includes('longitude=121.4737')));
     assert.ok(requests.some((url) => url.includes('hourly=aerosol_optical_depth')));
     assert.ok(requests.some((url) => url.includes('current=cloud_cover')));
